@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>◈ Crypto Correlation Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #060606;
+  --surface: #0e0e0e;
+  --surface2: #141414;
+  --border: #252525;
+  --border2: #2e2e2e;
+  --green: #00ff88;
+  --amber: #ffaa00;
+  --red: #ff4444;
+  --orange: #ff8844;
+  --text: #d0d0d0;
+  --muted: #999;
+  --font: 'JetBrains Mono', 'Courier New', monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  min-height: 100vh;
+  padding: 16px;
+  -webkit-font-smoothing: antialiased;
+}
+.container { max-width: 900px; margin: 0 auto; }
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.logo { color: var(--green); font-size: 13px; font-weight: 700; letter-spacing: 3px; }
+.logo-sub { color: #888; font-size: 10px; letter-spacing: 2px; margin-top: 4px; }
+.updated { color: #888; font-size: 10px; letter-spacing: 1px; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+.card-label {
+  color: #cccccc;
+  font-size: 10px;
+  letter-spacing: 2px;
+  margin-bottom: 12px;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.coin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.coin-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 4px;
+  padding: 10px 10px 8px;
+  cursor: pointer;
+  color: #555;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  transition: all 0.12s;
+  min-height: 50px;
+  font-family: var(--font);
+}
+.coin-btn:hover:not(.disabled) { border-color: #555; color: #888; }
+.coin-btn.disabled { opacity: 0.2; cursor: not-allowed; }
+.coin-sym { font-size: 12px; font-weight: 700; }
+.coin-nm  { font-size: 9px; opacity: 0.7; }
+.controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.days-row { display: flex; gap: 5px; align-items: center; }
+.days-label { color: #aaa; font-size: 10px; letter-spacing: 1px; margin-right: 4px; font-weight: 600; }
+.day-btn {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  color: #888;
+  padding: 7px 11px;
+  font-size: 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: var(--font);
+  transition: all 0.12s;
+  min-width: 40px;
+  min-height: 34px;
+  font-weight: 600;
+}
+.day-btn.active { border-color: rgba(0,255,136,0.4); color: var(--green); background: rgba(0,255,136,0.05); }
+.day-btn:hover:not(.active) { color: #555; border-color: #333; }
+.analyze-btn {
+  background: rgba(0,255,136,0.07);
+  border: 1px solid var(--green);
+  color: var(--green);
+  padding: 9px 26px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 3px;
+  cursor: pointer;
+  letter-spacing: 1px;
+  font-family: var(--font);
+  transition: all 0.12s;
+  min-height: 40px;
+}
+.analyze-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.analyze-btn:hover:not(:disabled) { background: rgba(0,255,136,0.13); }
+.progress-bar { margin-top: 12px; display: none; }
+.progress-text { color: var(--green); font-size: 10px; letter-spacing: 1px; margin-bottom: 6px; }
+.progress-track { height: 2px; background: var(--border); border-radius: 1px; overflow: hidden; }
+.progress-fill {
+  height: 100%;
+  background: var(--green);
+  border-radius: 1px;
+  transition: width 0.4s ease;
+  width: 0%;
+}
+.error-box {
+  background: rgba(255,68,68,0.04);
+  border: 1px solid rgba(255,68,68,0.18);
+  color: #ff6666;
+  padding: 12px 14px;
+  border-radius: 4px;
+  font-size: 11px;
+  margin-bottom: 12px;
+  display: none;
+  line-height: 1.6;
+}
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { width: 100%; border-collapse: collapse; font-size: 11px; min-width: 520px; }
+th {
+  text-align: left;
+  color: #bbbbbb;
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  padding: 0 16px 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-weight: 700;
+  white-space: nowrap;
+}
+td {
+  padding: 10px 16px 10px 0;
+  border-bottom: 1px solid #181818;
+  color: #999;
+  white-space: nowrap;
+  font-weight: 500;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255,255,255,0.01); }
+.signal-box { background: rgba(0,0,0,0.25); border-radius: 4px; padding: 14px; }
+.signal-btc {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+.signal-row {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  padding: 6px 0;
+  border-bottom: 1px solid #0e0e0e;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.signal-row:last-child { border-bottom: none; }
+.signal-disc { color: #888; font-size: 10px; margin-top: 12px; letter-spacing: 0.5px; line-height: 1.6; font-weight: 500; }
+.chart-wrap { position: relative; height: 270px; }
+.chart-legend { display: flex; gap: 14px; font-size: 11px; margin-top: 10px; flex-wrap: wrap; font-weight: 600; }
+.guide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; }
+.guide-item { background: rgba(0,0,0,0.25); border-radius: 4px; padding: 10px 12px; }
+.guide-key { color: #ffffff; font-size: 10px; letter-spacing: 1.5px; margin-bottom: 5px; font-weight: 700; }
+.guide-val { color: #888; font-size: 10px; line-height: 1.6; }
+.results { display: none; }
+.empty-state {
+  text-align: center;
+  color: #666;
+  font-size: 12px;
+  padding: 50px 20px;
+  letter-spacing: 2px;
+  line-height: 2;
+  font-weight: 600;
+}
+.copy-btn {
+  background: transparent;
+  border: 1px solid var(--border2);
+  color: #aaa;
+  padding: 6px 14px;
+  font-size: 10px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: var(--font);
+  letter-spacing: 1px;
+  float: right;
+  transition: all 0.12s;
+  font-weight: 600;
+}
+.copy-btn:hover { border-color: var(--muted); color: white; }
+textarea::placeholder { color:#444; }
+@media (max-width: 520px) {
+  body { padding: 10px; }
+  .logo { font-size: 11px; letter-spacing: 2px; }
+  .coin-grid { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+  .analyze-btn { width: 100%; text-align: center; justify-content: center; }
+  .controls { flex-direction: column; align-items: flex-start; }
+  .days-row { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div>
+      <div class="logo">◈ CRYPTO CORRELATION TRACKER</div>
+      <div class="logo-sub">BTC KAO REFERENTNA TAČKA · ANALIZA OBRAZACA</div>
+    </div>
+    <div class="updated" id="lastUpdated"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">ODABERI DO 5 COINOVA · <span id="selCount">0</span>/5</div>
+    <div class="coin-grid" id="coinGrid"></div>
+    <div class="controls">
+      <div class="days-row">
+        <span class="days-label">PERIOD:</span>
+        <button class="day-btn" data-d="14">14D</button>
+        <button class="day-btn" data-d="30">30D</button>
+        <button class="day-btn" data-d="60">60D</button>
+        <button class="day-btn" data-d="90">90D</button>
+      </div>
+      <button class="analyze-btn" id="analyzeBtn" onclick="analyze()">▶ ANALIZIRAJ</button>
+    </div>
+    <div class="progress-bar" id="progressBar">
+      <div class="progress-text" id="progressText"></div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+  </div>
+
+  <div class="card" id="marketContextCard">
+    <div class="card-label">MARKET CONTEXT · FEAR & GREED + BTC 5M/15M</div>
+    <div id="marketContext" style="font-size:11px;color:#aaa;line-height:1.8">
+      Učitaj analizu da povučem market context...
+    </div>
+  </div>
+
+  <div class="error-box" id="errorBox"></div>
+
+  <div class="results" id="results">
+
+    <div class="card">
+      <button class="copy-btn" onclick="copyResults()" id="copyBtn">⎘ KOPIRAJ</button>
+      <div class="card-label">KORELACIJA S BTC · <span id="daysLabel"></span> DANA</div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>COIN</th>
+              <th>KORELACIJA</th>
+              <th>LAG</th>
+              <th>BETA</th>
+              <th>ZADNJA 3D</th>
+              <th>OČEKIVANO</th>
+              <th>AUTO VERDIKT</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">BTC SIGNAL · PROCJENA NA OSNOVU ZADNJA 3 DANA</div>
+      <div class="signal-box">
+        <div class="signal-btc" id="signalBtc"></div>
+        <div id="signalRows"></div>
+        <div class="signal-disc">⚠ Signal je matematička procjena bazirana na historijskim korelacijama i beta koeficijentu.<br>Nije finansijski savjet — uvijek provjeri vijesti prije ulaska u poziciju.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-label">NORMALIZOVANA CIJENA · BAZA = 100 NA POČETKU PERIODA</div>
+      <div class="chart-wrap">
+        <canvas id="myChart"></canvas>
+      </div>
+      <div class="chart-legend" id="chartLegend"></div>
+    </div>
+
+    <div class="card" id="dailyBriefCard">
+      <div class="card-label">DNEVNI BRIEF · UPIŠI VIJESTI I PODATKE KOJE SI POKUPIO</div>
+      <div style="color:#aaa;font-size:11px;margin-bottom:12px;line-height:1.7;font-weight:500">
+        Svaki dan pokupimo vijesti zajedno s Claudeom → upiši ih ovdje ili zalijepi screenshot → verdikt vrijedi za <span style="color:#ffaa00;font-weight:700">naredna 2–5 dana</span>
+      </div>
+      <textarea id="briefInput" placeholder="Npr: XMR audit prošao čisto. ZEC listing na Coinbase. BTC whale akumulacija. ETH network congestion..." style="width:100%;background:#080808;border:1px solid #2e2e2e;border-radius:4px;color:#ccc;font-family:'JetBrains Mono',monospace;font-size:11px;padding:12px;resize:vertical;min-height:90px;outline:none;letter-spacing:0.3px;line-height:1.6"></textarea>
+
+      <div style="margin-top:10px">
+        <label for="imgUpload" style="display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid #2e2e2e;color:#aaa;padding:8px 16px;font-size:11px;border-radius:3px;cursor:pointer;font-family:'JetBrains Mono',monospace;letter-spacing:1px;font-weight:600;transition:all 0.12s">
+          📎 DODAJ SCREENSHOT
+        </label>
+        <input type="file" id="imgUpload" accept="image/*" multiple style="display:none" onchange="handleImages(event)">
+        <span style="color:#555;font-size:10px;margin-left:10px">PNG, JPG — možeš više odjednom</span>
+      </div>
+
+      <div id="imgPreviews" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px"></div>
+
+      <div style="display:flex;gap:10px;margin-top:12px;align-items:center;flex-wrap:wrap">
+        <button onclick="generateVerdict()" style="background:rgba(0,255,136,0.07);border:1px solid #00ff88;color:#00ff88;padding:9px 22px;font-size:11px;font-weight:700;border-radius:3px;cursor:pointer;font-family:'JetBrains Mono',monospace;letter-spacing:1px">⚡ GENERIŠI VERDIKT</button>
+        <button onclick="clearBrief()" style="background:transparent;border:1px solid #333;color:#888;padding:9px 16px;font-size:11px;border-radius:3px;cursor:pointer;font-family:'JetBrains Mono',monospace;letter-spacing:1px;font-weight:600">✕ OBRIŠI SVE</button>
+        <span style="color:#555;font-size:10px">Brief i slike se automatski brišu svaki dan</span>
+      </div>
+      <div id="verdiktOutput" style="display:none;margin-top:14px"></div>
+    </div>
+
+    <div class="card">
+      <div class="guide-grid">
+        <div class="guide-item">
+          <div class="guide-key">KORELACIJA</div>
+          <div class="guide-val">0.7+ = kreće se s BTC. Ispod 0.4 = ima vlastiti život. Negativno = suprotno od BTC.</div>
+        </div>
+        <div class="guide-item">
+          <div class="guide-key">LAG</div>
+          <div class="guide-val">Broj dana koji coin kasni za BTC kretanjem. Korisno za ulaz prije nego krene.</div>
+        </div>
+        <div class="guide-item">
+          <div class="guide-key">BETA</div>
+          <div class="guide-val">Multiplikator volatilnosti. Beta 2x = BTC +5% → ovaj coin +10%.</div>
+        </div>
+        <div class="guide-item">
+          <div class="guide-key">OČEKIVANO</div>
+          <div class="guide-val">Zadnja 3 dana BTC kretanja × Beta koeficijent. Gruba procjena smjera.</div>
+        </div>
+        <div class="guide-item">
+          <div class="guide-key">SINHRONO</div>
+          <div class="guide-val">Coin reaguje na BTC kretanje isti dan — nema kašnjenja.</div>
+        </div>
+        <div class="guide-item">
+          <div class="guide-key">NAPOMENA</div>
+          <div class="guide-val">Veći period (60-90D) daje pouzdanije obrasce. Kraći (14D) je osjetljiviji na kratkoročni šum.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="empty-state" id="emptyState">
+    ODABERI COINOVE GORE<br>I KLIKNI ANALIZIRAJ
+  </div>
+
+</div>
+
+<script>
+const COINS = [
+  { id:"monero",              sym:"XMR",  name:"Monero",      color:"#FF6B35" },
+  { id:"zcash",               sym:"ZEC",  name:"Zcash",       color:"#F4B942" },
+  { id:"ethereum",            sym:"ETH",  name:"Ethereum",    color:"#627EEA" },
+  { id:"cardano",             sym:"ADA",  name:"Cardano",     color:"#0033AD" },
+  { id:"solana",              sym:"SOL",  name:"Solana",      color:"#9945FF" },
+  { id:"dash",                sym:"DASH", name:"Dash",        color:"#4FC3F7" },
+  { id:"litecoin",            sym:"LTC",  name:"Litecoin",    color:"#B0BEC5" },
+  { id:"avalanche-2",         sym:"AVAX", name:"Avalanche",   color:"#E84142" },
+  { id:"chainlink",           sym:"LINK", name:"Chainlink",   color:"#375BD2" },
+  { id:"near",                sym:"NEAR", name:"NEAR",        color:"#00C08B" },
+  { id:"polkadot",            sym:"DOT",  name:"Polkadot",    color:"#E6007A" },
+  { id:"injective-protocol",  sym:"INJ",  name:"Injective",   color:"#00B4D8" },
+];
+
+let selected = [];
+let days = 30;
+let myChart = null;
+let lastResults = null;
+let lastMarketContext = null;
+let uploadedImages = [];
+
+try {
+  const s = JSON.parse(localStorage.getItem('cc_sel') || '["monero","zcash"]');
+  selected = s.filter(id => COINS.find(c => c.id === id));
+  days = parseInt(localStorage.getItem('cc_days') || '30');
+} catch(e) {}
+
+function pearson(x, y) {
+  const n = Math.min(x.length, y.length);
+  if (n < 3) return 0;
+  const mx = x.slice(0,n).reduce((a,b)=>a+b,0)/n;
+  const my = y.slice(0,n).reduce((a,b)=>a+b,0)/n;
+  let num=0, dx=0, dy=0;
+  for (let i=0; i<n; i++) {
+    const ex=x[i]-mx, ey=y[i]-my;
+    num+=ex*ey; dx+=ex*ex; dy+=ey*ey;
+  }
+  if (dx===0 || dy===0) return 0;
+  return num / Math.sqrt(dx*dy);
+}
+
+function dailyReturns(prices) {
+  return prices.slice(1).map((p,i) => (p - prices[i]) / prices[i] * 100);
+}
+
+function findBestLag(btcR, coinR) {
+  const maxLag = Math.min(5, Math.floor(days / 7));
+  let best = { lag:0, corr:-2 };
+  for (let lag=0; lag<=maxLag; lag++) {
+    const len = Math.min(btcR.length, coinR.length) - lag;
+    if (len < 5) continue;
+    const corr = pearson(btcR.slice(0, len), coinR.slice(lag, lag+len));
+    if (corr > best.corr) best = { lag, corr };
+  }
+  return best;
+}
+
+function calcBeta(btcR, coinR) {
+  const n = Math.min(btcR.length, coinR.length);
+  if (n < 3) return 0;
+  const mx = btcR.slice(0,n).reduce((a,b)=>a+b,0)/n;
+  const my = coinR.slice(0,n).reduce((a,b)=>a+b,0)/n;
+  let cov=0, varx=0;
+  for (let i=0; i<n; i++) {
+    cov  += (btcR[i]-mx)*(coinR[i]-my);
+    varx += (btcR[i]-mx)**2;
+  }
+  return varx===0 ? 0 : cov/varx;
+}
+
+function todayVerdict(r, newsScore) {
+  let score = 0;
+  if (r.last1d > 1.5)  score += 2;
+  if (r.last1d > 0)    score += 1;
+  if (r.last1d < -1.5) score -= 2;
+  if (r.last1d < 0)    score -= 1;
+  if (r.last1dBtc > 0.5 && r.corr > 0.4) score += 1;
+  if (r.last1dBtc < -0.5 && r.corr > 0.4) score -= 1;
+  score += Math.round(newsScore * 0.4);
+
+  if (score >= 2)  return { text:'BULLISH', color:'#00ff88', icon:'▲', bg:'rgba(0,255,136,0.08)', border:'rgba(0,255,136,0.2)' };
+  if (score <= -2) return { text:'BEARISH', color:'#ff4444', icon:'▼', bg:'rgba(255,68,68,0.08)',  border:'rgba(255,68,68,0.2)' };
+  return               { text:'NEUTRAL', color:'#ffaa00', icon:'◆', bg:'rgba(255,170,0,0.08)', border:'rgba(255,170,0,0.2)' };
+}
+
+function autoVerdict(r) {
+  let score = 0;
+  if (r.corr > 0.5 && r.recentBtc > 0) score += 2;
+  if (r.corr > 0.5 && r.recentBtc < 0) score -= 2;
+  if (r.recentCoin > 2)  score += 2;
+  if (r.recentCoin < -2) score -= 2;
+  if (r.expMove > 0)  score += 1;
+  if (r.expMove < 0)  score -= 1;
+  if (r.beta > 1.5)   score += 1;
+  if (r.corr < -0.1)  score -= 1;
+  if (score >= 3)  return { text:'BULLISH',  color:'#00ff88', icon:'▲' };
+  if (score <= -2) return { text:'BEARISH',  color:'#ff4444', icon:'▼' };
+  return               { text:'NEUTRAL',  color:'#ffaa00', icon:'◆' };
+}
+
+function corrLabel(r) {
+  if (r > 0.75) return { text:"VISOKA",    color:"#00ff88" };
+  if (r > 0.45) return { text:"SREDNJA",   color:"#ffaa00" };
+  if (r > 0.10) return { text:"NISKA",     color:"#ff8844" };
+  if (r >=-0.1) return { text:"NEUTRALNA", color:"#444" };
+  return           { text:"INVERZNA",  color:"#ff4444" };
+}
+
+function save() {
+  try {
+    localStorage.setItem('cc_sel', JSON.stringify(selected));
+    localStorage.setItem('cc_days', days);
+  } catch(e) {}
+}
+
+function setProgress(text, pct) {
+  const bar  = document.getElementById('progressBar');
+  const txt  = document.getElementById('progressText');
+  const fill = document.getElementById('progressFill');
+  if (text) {
+    bar.style.display = 'block';
+    txt.textContent = '⟳ ' + text;
+    fill.style.width = (pct || 5) + '%';
+  } else {
+    bar.style.display = 'none';
+    fill.style.width = '0%';
+  }
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorBox');
+  el.style.display = msg ? 'block' : 'none';
+  el.innerHTML = msg ? '⚠ ' + msg : '';
+}
+
+function renderGrid() {
+  const grid = document.getElementById('coinGrid');
+  grid.innerHTML = '';
+  COINS.forEach(coin => {
+    const active    = selected.includes(coin.id);
+    const disabled  = !active && selected.length >= 5;
+    const btn = document.createElement('button');
+    btn.className = 'coin-btn' + (disabled ? ' disabled' : '');
+    if (active) {
+      btn.style.cssText = `border-color:${coin.color};background:${coin.color}18;color:${coin.color};`;
+    }
+    btn.innerHTML = `<span class="coin-sym">${coin.sym}</span><span class="coin-nm">${coin.name}</span>`;
+    if (!disabled) btn.onclick = () => toggleCoin(coin.id);
+    grid.appendChild(btn);
+  });
+  document.getElementById('selCount').textContent = selected.length;
+}
+
+function renderDayBtns() {
+  document.querySelectorAll('.day-btn').forEach(btn => {
+    const d = parseInt(btn.dataset.d);
+    btn.classList.toggle('active', d === days);
+    btn.onclick = () => { days = d; save(); renderDayBtns(); };
+  });
+}
+
+function toggleCoin(id) {
+  selected = selected.includes(id)
+    ? selected.filter(x => x !== id)
+    : selected.length < 5 ? [...selected, id] : selected;
+  save();
+  renderGrid();
+}
+
+async function fetchPrices(coinId) {
+  const url = `https://api.coingecko.com/api/v3/coins/${coinId}/market_chart?vs_currency=usd&days=${days}&interval=daily`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(
+    `CoinGecko API limit dostignut (${res.status}). Sačekaj 60 sekundi i pokušaj ponovo.`
+  );
+  const data = await res.json();
+  return data.prices.map(p => p[1]);
+}
+
+/* NOVO: FEAR & GREED + BTC 5M/15M */
+async function fetchFearGreed() {
+  const res = await fetch('https://api.alternative.me/fng/?limit=1');
+  if (!res.ok) throw new Error('Fear & Greed API nije dostupan');
+  const json = await res.json();
+  const item = json.data[0];
+
+  return {
+    value: parseInt(item.value),
+    label: item.value_classification,
+    time: item.timestamp
+  };
+}
+
+async function fetchBtcShortContext() {
+  const url = 'https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=1';
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('BTC short timeframe nije dostupan');
+
+  const data = await res.json();
+  const prices = data.prices.map(p => p[1]);
+
+  const last = prices[prices.length - 1];
+  const p5m  = prices[prices.length - 2] || last;
+  const p15m = prices[prices.length - 4] || last;
+
+  return {
+    last,
+    change5m: ((last - p5m) / p5m) * 100,
+    change15m: ((last - p15m) / p15m) * 100
+  };
+}
+
+function renderMarketContext(fg, btcShort) {
+  const el = document.getElementById('marketContext');
+
+  const fgColor =
+    fg.value >= 75 ? '#00ff88' :
+    fg.value >= 55 ? '#ffaa00' :
+    fg.value >= 45 ? '#cccccc' :
+    fg.value >= 25 ? '#ff8844' :
+    '#ff4444';
+
+  const c5 = btcShort.change5m >= 0 ? '#00ff88' : '#ff4444';
+  const c15 = btcShort.change15m >= 0 ? '#00ff88' : '#ff4444';
+
+  let biasScore = 50;
+
+  // Fear & Greed uticaj
+  biasScore += (fg.value - 50) * 0.6;
+
+  // BTC 5m momentum
+  biasScore += btcShort.change5m * 18;
+
+  // BTC 15m momentum
+  biasScore += btcShort.change15m * 12;
+
+  // Clamp 0-100
+  biasScore = Math.max(0, Math.min(100, biasScore));
+
+  let bias = 'NEUTRAL';
+  let biasColor = '#ffaa00';
+
+  if (biasScore >= 65) {
+    bias = 'KRATKOROČNO BULLISH';
+    biasColor = '#00ff88';
+  }
+  else if (biasScore <= 35) {
+    bias = 'KRATKOROČNO BEARISH';
+    biasColor = '#ff4444';
+  }
+
+  lastMarketContext = { fg, btcShort, bias };
+
+  el.innerHTML = `
+    <div>
+      Fear & Greed:
+      <span style="color:${fgColor};font-weight:700">${fg.value} · ${fg.label}</span>
+    </div>
+    <div>
+      BTC 5m:
+      <span style="color:${c5};font-weight:700">${btcShort.change5m >= 0 ? '+' : ''}${btcShort.change5m.toFixed(2)}%</span>
+      · BTC 15m:
+      <span style="color:${c15};font-weight:700">${btcShort.change15m >= 0 ? '+' : ''}${btcShort.change15m.toFixed(2)}%</span>
+    </div>
+    <div>
+      Market bias:
+      <span style="color:${biasColor};font-weight:700">
+      ${bias} · ${biasScore.toFixed(0)}%
+      </span>
+    </div>
+  `;
+}
+
+async function loadMarketContextOnly() {
+  try {
+    document.getElementById('marketContext').innerHTML =
+      '<span style="color:#00ff88">⟳ Učitavam Fear & Greed + BTC 5m/15m...</span>';
+    const fg = await fetchFearGreed();
+    const btcShort = await fetchBtcShortContext();
+    renderMarketContext(fg, btcShort);
+  } catch(ctxErr) {
+    document.getElementById('marketContext').innerHTML =
+      `<span style="color:#ff8844">Market context nije učitan: ${ctxErr.message}</span>`;
+  }
+}
+
+async function analyze() {
+  if (selected.length === 0) return;
+
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  showError('');
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('emptyState').style.display = 'none';
+
+  const total = selected.length + 1;
+  let step = 0;
+
+  try {
+    setProgress('Učitavam Fear & Greed + BTC 5m/15m...', 3);
+    try {
+      const fg = await fetchFearGreed();
+      const btcShort = await fetchBtcShortContext();
+      renderMarketContext(fg, btcShort);
+    } catch(ctxErr) {
+      document.getElementById('marketContext').innerHTML =
+        `<span style="color:#ff8844">Market context nije učitan: ${ctxErr.message}</span>`;
+    }
+
+    setProgress('Učitavam BTC...', 5);
+    const btcPrices = await fetchPrices('bitcoin');
+    step++;
+    await new Promise(r => setTimeout(r, 500));
+
+    const btcR    = dailyReturns(btcPrices);
+    const btcNorm = btcPrices.map(p => +(p / btcPrices[0] * 100).toFixed(2));
+    const labels  = btcNorm.map((_, i) => `D${i}`);
+
+    const datasets = [{
+      label: 'BTC',
+      data: btcNorm,
+      borderColor: '#F7931A',
+      borderWidth: 2.5,
+      pointRadius: 0,
+      tension: 0.3,
+    }];
+
+    const coinResults = [];
+
+    for (const coinId of selected) {
+      const coin = COINS.find(c => c.id === coinId);
+      const pct  = Math.round((step / total) * 100);
+      setProgress(`Učitavam ${coin.sym}...`, pct);
+      await new Promise(r => setTimeout(r, 1200));
+
+      const prices  = await fetchPrices(coinId);
+      const returns = dailyReturns(prices);
+      const norm    = prices.map(p => +(p / prices[0] * 100).toFixed(2));
+
+      const n          = Math.min(btcR.length, returns.length);
+      const corr       = pearson(btcR.slice(0,n), returns.slice(0,n));
+      const { lag }    = findBestLag(btcR, returns);
+      const beta       = calcBeta(btcR.slice(0,n), returns.slice(0,n));
+      const recentBtc  = btcR.slice(-3).reduce((a,v) => a+v, 0);
+      const recentCoin = returns.slice(-3).reduce((a,v) => a+v, 0);
+      const expMove    = recentBtc * beta;
+      const last1d     = returns[returns.length - 1] || 0;
+      const last1dBtc  = btcR[btcR.length - 1] || 0;
+
+      coinResults.push({ ...coin, corr, lag, beta, recentBtc, recentCoin, expMove, last1d, last1dBtc });
+
+      datasets.push({
+        label: coin.sym,
+        data: norm,
+        borderColor: coin.color,
+        borderWidth: 1.5,
+        pointRadius: 0,
+        tension: 0.3,
+        borderDash: [5, 3],
+      });
+
+      step++;
+    }
+
+    lastResults = { coinResults, days };
+
+    const tbody = document.getElementById('tableBody');
+    tbody.innerHTML = '';
+    coinResults.forEach(r => {
+      const cl  = corrLabel(r.corr);
+      const bClr = r.beta > 1.5 ? '#ff8844' : r.beta > 0 ? '#888' : '#ff4444';
+      const eClr = r.expMove  >= 0 ? '#00ff88' : '#ff4444';
+      const rClr = r.recentCoin >= 0 ? '#00ff88' : '#ff4444';
+      const v    = autoVerdict(r);
+      tbody.innerHTML += `
+        <tr>
+          <td style="color:${r.color};font-weight:700">${r.sym}</td>
+          <td>
+            <span style="color:${cl.color}">${cl.text}</span>
+            <span style="color:#2a2a2a;margin-left:6px">(${r.corr.toFixed(2)})</span>
+          </td>
+          <td style="color:${r.lag===0?'#00ff88':'#ffaa00'}">
+            ${r.lag===0 ? 'SINHRONO' : '+'+r.lag+' DAN'}
+          </td>
+          <td style="color:${bClr}">${r.beta.toFixed(2)}x</td>
+          <td style="color:${rClr}">${r.recentCoin>=0?'+':''}${r.recentCoin.toFixed(2)}%</td>
+          <td style="color:${eClr};font-weight:600">
+            ${r.expMove>=0?'▲ +':'▼ '}${Math.abs(r.expMove).toFixed(2)}%
+          </td>
+          <td style="color:${v.color};font-weight:700;letter-spacing:1px">
+            ${v.icon} ${v.text}<br><span style="color:#222;font-size:8px;font-weight:400">2–5 DANA</span>
+          </td>
+        </tr>`;
+    });
+
+    const btcMove = coinResults[0]?.recentBtc || 0;
+    const bClr    = btcMove >= 0 ? '#00ff88' : '#ff4444';
+    document.getElementById('signalBtc').innerHTML =
+      `BTC kretanje (zadnja 3 dana): <span style="color:${bClr};font-weight:700">${btcMove>=0?'+':''}${btcMove.toFixed(2)}%</span>`;
+
+    const sRows = document.getElementById('signalRows');
+    sRows.innerHTML = '';
+    coinResults.forEach(r => {
+      const ec = r.expMove >= 0 ? '#00ff88' : '#ff4444';
+      sRows.innerHTML += `
+        <div class="signal-row">
+          <span style="color:${r.color};min-width:46px;font-weight:700">${r.sym}</span>
+          <span style="color:#888">${r.lag===0?'sinhrono →':'kasni '+r.lag+'d →'}</span>
+          <span style="color:${ec};font-weight:600">${r.expMove>=0?'+':''}${r.expMove.toFixed(2)}%</span>
+          <span style="color:#666;font-size:9px">beta ${r.beta.toFixed(2)}x × BTC</span>
+        </div>`;
+    });
+
+    if (myChart) { myChart.destroy(); myChart = null; }
+    const ctx = document.getElementById('myChart').getContext('2d');
+    myChart = new Chart(ctx, {
+      type: 'line',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode:'index', intersect:false },
+        animation: { duration: 600 },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#0d0d0d',
+            borderColor: '#1a1a1a',
+            borderWidth: 1,
+            titleColor: '#444',
+            bodyColor: '#888',
+            titleFont: { family:'JetBrains Mono, monospace', size:10 },
+            bodyFont:  { family:'JetBrains Mono, monospace', size:10 },
+            padding: 10,
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color:'#282828', font:{family:'monospace',size:9}, maxTicksLimit:10 },
+            grid:  { color:'#0f0f0f' },
+            border:{ color:'#1a1a1a' },
+          },
+          y: {
+            ticks: { color:'#282828', font:{family:'monospace',size:9} },
+            grid:  { color:'#0f0f0f' },
+            border:{ color:'#1a1a1a' },
+          }
+        }
+      }
+    });
+
+    const legend = document.getElementById('chartLegend');
+    legend.innerHTML = `<span style="color:#F7931A">— BTC</span>`;
+    coinResults.forEach(r => {
+      legend.innerHTML += `<span style="color:${r.color}">-- ${r.sym}</span>`;
+    });
+
+    document.getElementById('daysLabel').textContent = days;
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('lastUpdated').textContent =
+      'AŽURIRANO: ' + new Date().toLocaleTimeString('hr', {hour:'2-digit',minute:'2-digit'});
+
+    document.getElementById('results').scrollIntoView({ behavior:'smooth', block:'start' });
+
+  } catch(e) {
+    showError(e.message);
+    document.getElementById('emptyState').style.display = 'block';
+  } finally {
+    btn.disabled = false;
+    setProgress('');
+  }
+}
+
+function generateVerdict() {
+  if (!lastResults) return;
+  const news = document.getElementById('briefInput').value.toLowerCase();
+  const { coinResults } = lastResults;
+  const out = document.getElementById('verdiktOutput');
+
+  let html = '<div style="border-top:1px solid #181818;padding-top:14px">';
+  html += '<div style="color:#aaa;font-size:10px;letter-spacing:2px;margin-bottom:14px;font-weight:700">FINALNI VERDIKT · DANAS + 2–5 DANA</div>';
+
+  coinResults.forEach(r => {
+    const av = autoVerdict(r);
+    let newsScore = 0;
+    const sym = r.sym.toLowerCase();
+    const name = r.name.toLowerCase();
+
+    const bullish = ['listing','bullish','pump','raste','akumulacija','audit','upgrade','partnership','adoption','etf','bullrun','bull','pozitivan','rast'];
+    const bearish  = ['delist','bearish','ban','zabrana','hack','exploit','pad','sell','dump','regulat','istraga','sec','negativan','overheated','korekija','korekcija'];
+
+    bullish.forEach(w => { if (news.includes(sym) && news.includes(w)) newsScore += 2; });
+    bearish.forEach(w  => { if (news.includes(sym) && news.includes(w))  newsScore -= 2; });
+    bullish.forEach(w => { if (news.includes(name) && news.includes(w)) newsScore += 1; });
+    bearish.forEach(w  => { if (news.includes(name) && news.includes(w))  newsScore -= 1; });
+    if (news.includes('btc') || news.includes('bitcoin')) {
+      if (bullish.some(w => news.includes(w))) newsScore += 1;
+      if (bearish.some(w  => news.includes(w)))  newsScore -= 1;
+    }
+
+    const tv = todayVerdict(r, newsScore);
+    const autoScore = av.text === 'BULLISH' ? 2 : av.text === 'BEARISH' ? -2 : 0;
+    const total = autoScore + newsScore;
+    let fv;
+    if (total >= 2)       fv = { text:'BULLISH', color:'#00ff88', icon:'▲', bg:'rgba(0,255,136,0.05)', border:'rgba(0,255,136,0.15)' };
+    else if (total <= -2) fv = { text:'BEARISH', color:'#ff4444', icon:'▼', bg:'rgba(255,68,68,0.05)',  border:'rgba(255,68,68,0.15)' };
+    else                  fv = { text:'NEUTRAL', color:'#ffaa00', icon:'◆', bg:'rgba(255,170,0,0.05)', border:'rgba(255,170,0,0.15)' };
+
+    const absTotal = Math.abs(total);
+    const todayAbs = Math.abs(r.last1d) > 1.5 ? 2 : Math.abs(r.last1d) > 0.5 ? 1 : 0;
+    const confToday = Math.min(90, 45 + todayAbs * 15 + Math.abs(newsScore) * 5);
+    const conf25d   = Math.min(88, 42 + absTotal * 10 + (r.corr > 0.5 ? 8 : 0));
+
+    const todayHint = tv.text === 'BULLISH' && fv.text === 'BULLISH' ? '→ Ulaz danas OK'
+                    : tv.text === 'BEARISH' && fv.text === 'BULLISH' ? '→ Čekaj dip, pa ulaz'
+                    : tv.text === 'BULLISH' && fv.text === 'BEARISH' ? '→ Kratkoročni bounce, oprez'
+                    : '→ Prati situaciju';
+
+    html += `
+      <div style="background:#0a0a0a;border:1px solid #222;border-radius:5px;padding:14px;margin-bottom:10px">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <span style="color:${r.color};font-weight:700;font-size:15px;min-width:52px">${r.sym}</span>
+          <span style="color:#aaaaaa;font-size:12px;font-weight:600">${r.last1d>=0?'+':''}${r.last1d.toFixed(2)}% danas · cijena</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+          <div style="background:${tv.bg};border:1px solid ${tv.border};border-radius:4px;padding:12px;text-align:center">
+            <div style="color:#999;font-size:9px;letter-spacing:1.5px;margin-bottom:6px;font-weight:700">DANAS · 24H</div>
+            <div style="color:${tv.color};font-weight:700;font-size:16px;margin-bottom:4px">${tv.icon} ${tv.text}</div>
+            <div style="color:${tv.color};font-size:11px;opacity:0.8">${confToday}% sigurnosti</div>
+          </div>
+          <div style="background:${fv.bg};border:1px solid ${fv.border};border-radius:4px;padding:12px;text-align:center">
+            <div style="color:#999;font-size:9px;letter-spacing:1.5px;margin-bottom:6px;font-weight:700">2–5 DANA</div>
+            <div style="color:${fv.color};font-weight:700;font-size:16px;margin-bottom:4px">${fv.icon} ${fv.text}</div>
+            <div style="color:${fv.color};font-size:11px;opacity:0.8">${conf25d}% sigurnosti</div>
+          </div>
+        </div>
+        <div style="color:#aaa;font-size:11px;font-weight:600;letter-spacing:0.5px">${todayHint}</div>
+      </div>`;
+  });
+
+  const newsEmpty = news.trim().length < 5;
+  if (newsEmpty) {
+    html += '<div style="color:#222;font-size:10px;margin-top:8px">💡 Upiši vijesti gore za precizniji verdikt koji uključuje dnevne podatke.</div>';
+  }
+
+  html += '<div style="color:#777;font-size:10px;margin-top:12px;line-height:1.5;font-weight:500">⚠ Verdikt je procjena za naredna 2–5 dana. Kombinuje matematičku analizu + ključne riječi iz vijesti. Nije finansijski savjet. Svaki dan osvježi analizu.</div>';
+  html += '</div>';
+
+  out.innerHTML = html;
+  out.style.display = 'block';
+}
+
+function copyResults() {
+  if (!lastResults) return;
+  const { coinResults, days } = lastResults;
+  let txt = `◈ CRYPTO CORRELATION TRACKER\nBTC referenca · ${days} dana\n${new Date().toLocaleString()}\n\n`;
+
+  if (lastMarketContext) {
+    txt += `MARKET CONTEXT\n`;
+    txt += `Fear & Greed: ${lastMarketContext.fg.value} · ${lastMarketContext.fg.label}\n`;
+    txt += `BTC 5m: ${lastMarketContext.btcShort.change5m >= 0 ? '+' : ''}${lastMarketContext.btcShort.change5m.toFixed(2)}%\n`;
+    txt += `BTC 15m: ${lastMarketContext.btcShort.change15m >= 0 ? '+' : ''}${lastMarketContext.btcShort.change15m.toFixed(2)}%\n`;
+    txt += `Bias: ${lastMarketContext.bias}\n\n`;
+  }
+
+  txt += `${'COIN'.padEnd(6)} ${'KOREL'.padEnd(8)} ${'LAG'.padEnd(10)} ${'BETA'.padEnd(7)} OČEKIVANO\n`;
+  txt += '─'.repeat(50) + '\n';
+  coinResults.forEach(r => {
+    const cl = corrLabel(r.corr);
+    txt += `${r.sym.padEnd(6)} ${(cl.text+' ('+r.corr.toFixed(2)+')').padEnd(18)} ${(r.lag===0?'SINHRONO':'+'+r.lag+'d').padEnd(10)} ${(r.beta.toFixed(2)+'x').padEnd(7)} ${r.expMove>=0?'+':''}${r.expMove.toFixed(2)}%\n`;
+  });
+  txt += '\nBTC zadnja 3D: ' + (coinResults[0]?.recentBtc>=0?'+':'') + coinResults[0]?.recentBtc.toFixed(2) + '%';
+  txt += '\n⚠ Nije finansijski savjet.';
+  navigator.clipboard.writeText(txt).then(() => {
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ KOPIRANO';
+    setTimeout(() => { btn.textContent = '⎘ KOPIRAJ'; }, 2000);
+  }).catch(() => alert(txt));
+}
+
+function handleImages(event) {
+  const files = Array.from(event.target.files);
+  const previews = document.getElementById('imgPreviews');
+  files.forEach(file => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const src = e.target.result;
+      uploadedImages.push(src);
+      const idx = uploadedImages.length - 1;
+      const wrap = document.createElement('div');
+      wrap.style.cssText = 'position:relative;display:inline-block';
+      wrap.innerHTML = `
+        <img src="${src}" style="height:120px;border-radius:4px;border:1px solid #2e2e2e;cursor:pointer;object-fit:cover" onclick="openImg(${idx})">
+        <button onclick="removeImg(${idx},this.parentNode)" style="position:absolute;top:4px;right:4px;background:#000;border:1px solid #444;color:#fff;border-radius:50%;width:20px;height:20px;font-size:10px;cursor:pointer;line-height:1;padding:0">✕</button>`;
+      previews.appendChild(wrap);
+    };
+    reader.readAsDataURL(file);
+  });
+  event.target.value = '';
+}
+
+function openImg(idx) {
+  const w = window.open('');
+  w.document.write(`<img src="${uploadedImages[idx]}" style="max-width:100%;margin:auto;display:block">`);
+}
+
+function removeImg(idx, node) {
+  uploadedImages[idx] = null;
+  node.remove();
+}
+
+function clearBrief() {
+  document.getElementById('briefInput').value = '';
+  document.getElementById('verdiktOutput').style.display = 'none';
+  document.getElementById('verdiktOutput').innerHTML = '';
+  document.getElementById('imgPreviews').innerHTML = '';
+  uploadedImages = [];
+  try { localStorage.removeItem('cc_brief'); localStorage.removeItem('cc_briefDate'); } catch(e) {}
+}
+
+function saveBrief() {
+  try {
+    localStorage.setItem('cc_brief', document.getElementById('briefInput').value);
+    localStorage.setItem('cc_briefDate', new Date().toDateString());
+  } catch(e) {}
+}
+
+renderGrid();
+renderDayBtns();
+document.getElementById('emptyState').style.display = 'block';
+
+try {
+  const savedDate = localStorage.getItem('cc_briefDate');
+  const today = new Date().toDateString();
+  if (savedDate && savedDate !== today) {
+    localStorage.removeItem('cc_brief');
+    localStorage.removeItem('cc_briefDate');
+  } else if (savedDate === today) {
+    const saved = localStorage.getItem('cc_brief');
+    if (saved) document.getElementById('briefInput').value = saved;
+  }
+} catch(e) {}
+
+document.getElementById('briefInput').addEventListener('input', saveBrief);
+
+/* NOVO: povuče market context odmah pri otvaranju stranice */
+loadMarketContextOnly();
+</script>
+</body>
+</html>
